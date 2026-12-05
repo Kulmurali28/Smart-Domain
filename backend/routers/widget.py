@@ -29,14 +29,14 @@ async def widget_init(
     Rate limited to prevent abuse.
     """
     import logging
-    log = logging.getLogger("sitesense.widget")
+    log = logging.getLogger("smartdomain.widget")
     log.info(f"Widget init request for bot_id: {body.bot_id} from origin: {request.headers.get('origin')}")
     
     # Get tenant
     tenant = await database.get_tenant_by_bot_id(body.bot_id)
     if not tenant:
         import logging
-        logging.getLogger("sitesense.widget").warning(f"Widget init failed: Bot ID '{body.bot_id}' not found in database.")
+        logging.getLogger("smartdomain.widget").warning(f"Widget init failed: Bot ID '{body.bot_id}' not found in database.")
         raise HTTPException(status_code=404, detail=f"Bot '{body.bot_id}' not found")
     
     # Validate origin (Layer 1)
@@ -60,5 +60,5 @@ async def widget_init(
         "fallback_message": tenant.get("fallback_message"),
         "primary_color": tenant.get("primary_color"),
         "suggested_questions": tenant.get("suggested_questions", []),
-        "powered_by": "SiteSense"
+        "powered_by": "SmartDomain"
     }

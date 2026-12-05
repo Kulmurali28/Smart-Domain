@@ -1,6 +1,6 @@
-# SiteSense AI - System Documentation
+# SmartDomain - System Documentation
 
-SiteSense AI is a state-of-the-art multi-tenant RAG (Retrieval-Augmented Generation) chatbot platform. It allows businesses to create custom AI assistants by ingesting their own data (websites, documents) and embedding a chat widget directly into their site.
+SmartDomain is a state-of-the-art multi-tenant RAG (Retrieval-Augmented Generation) chatbot platform. It allows businesses to create custom AI assistants by ingesting their own data (websites, documents) and embedding a chat widget directly into their site.
 
 ---
 

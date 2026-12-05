@@ -72,7 +72,7 @@ def verify_widget_token(
 ) -> dict:
     """Verifies widget JWT and checks bot_id matches."""
     import logging
-    log = logging.getLogger("sitesense.auth")
+    log = logging.getLogger("smartdomain.auth")
     
     try:
         # Added 10s leeway to account for slight clock skews

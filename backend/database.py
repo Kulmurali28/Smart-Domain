@@ -1,5 +1,5 @@
 """
-SiteSense AI — Supabase Database Abstraction Layer
+SmartDomain — Supabase Database Abstraction Layer
 
 Stage 2 migration to Supabase: Swapping internals to use Supabase 
 Python client. Function signatures are updated with user_id for security.

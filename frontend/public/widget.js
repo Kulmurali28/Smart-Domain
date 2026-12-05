@@ -1,5 +1,5 @@
 /**
- * QueryNest AI — Embeddable Chat Widget
+ * SmartDomain — Embeddable Chat Widget
  *
  * Usage (2 lines on any website):
  *   <script src="http://localhost:3000/widget.js"
@@ -309,7 +309,7 @@
      ================================================================ */
   function build() {
     const host = document.createElement("div");
-    host.id = "querynest-host";
+    host.id = "smartdomain-host";
     host.style.cssText = "position:relative; z-index:2147483647; border:none; padding:0; margin:0;";
     document.body.appendChild(host);
     shadowRoot = host.attachShadow({ mode: "open" });
@@ -353,7 +353,7 @@
         <button class="ss-mic-btn" aria-label="Voice input">${ICON_MIC}</button>
         <button class="ss-send-btn" aria-label="Send">${ICON_SEND}</button>
       </div>
-      <div class="ss-footer">Powered by <a href="#">QueryNest</a></div>`;
+      <div class="ss-footer">Powered by <a href="#">SmartDomain</a></div>`;
     shadowRoot.appendChild(windowEl);
 
     // --- Refs ---
@@ -542,7 +542,7 @@
       hBtn.textContent = "Talk to a human";
       hBtn.addEventListener("click", function () {
         handoff.remove();
-        appendBotMessage("Please email us at <strong>support@querynest.ai</strong> and we'll get back to you shortly!");
+        appendBotMessage("Please email us at <strong>support@smartdomain.ai</strong> and we'll get back to you shortly!");
       });
       handoff.appendChild(hBtn);
       bubble.appendChild(handoff);
@@ -671,7 +671,7 @@
       });
 
       if (!res.ok) {
-        console.warn("QueryNest: Widget not authorized for this domain");
+        console.warn("SmartDomain: Widget not authorized for this domain");
         return false;
       }
 
@@ -684,20 +684,20 @@
         fallback_message: data.fallback_message || config.fallback_message,
         primary_color: data.primary_color || config.primary_color,
         suggested_questions: data.suggested_questions || [],
-        powered_by: data.powered_by || "QueryNest"
+        powered_by: data.powered_by || "SmartDomain"
       };
 
       return true;
     } catch (err) {
-      console.warn("QueryNest: Failed to initialize", err);
+      console.warn("SmartDomain: Failed to initialize", err);
       return false;
     }
   }
 
   async function start() {
-    console.log("[QueryNest] Widget starting...");
+    console.log("[SmartDomain] Widget starting...");
     if (!BOT_ID) { 
-      console.warn("[QueryNest] Missing data-bot-id on script tag."); 
+      console.warn("[SmartDomain] Missing data-bot-id on script tag."); 
       return; 
     }
 
@@ -707,18 +707,18 @@
       return;
     }
 
-    console.log("[QueryNest] Validating bot:", BOT_ID, "at", API_BASE);
+    console.log("[SmartDomain] Validating bot:", BOT_ID, "at", API_BASE);
     const authorized = await initWidget();
     
     if (!authorized) {
-      console.error("[QueryNest] Connection failed. Check CORS settings or Bot ID.");
+      console.error("[SmartDomain] Connection failed. Check CORS settings or Bot ID.");
       return;
     }
 
-    console.log("[QueryNest] Initialized successfully. Building UI...");
+    console.log("[SmartDomain] Initialized successfully. Building UI...");
     build();
     applyColor(config.primary_color);
-    console.log("[QueryNest] Widget ready!");
+    console.log("[SmartDomain] Widget ready!");
   }
 
   // Run when DOM is ready

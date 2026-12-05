@@ -1,4 +1,4 @@
-# 🌐 SiteSense AI
+# 🌐 SmartDomain
 
 > Open-source multi-tenant RAG chatbot platform.
 > Train on your content. Deploy everywhere.
@@ -7,9 +7,9 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.109+-blue)](https://fastapi.tiangolo.com)
 
-## What is SiteSense AI?
+## What is SmartDomain?
 
-SiteSense AI lets you create AI chatbots trained on your own websites and documents. Embbed on any website with 2 lines of HTML (Code snippet). Each bot answers ONLY from your content — never hallucinates.
+SmartDomain lets you create AI chatbots trained on your own websites and documents. Embbed on any website with 2 lines of HTML (Code snippet). Each bot answers ONLY from your content — never hallucinates.
 
 ## ✨ Features
 
@@ -49,8 +49,8 @@ SiteSense AI lets you create AI chatbots trained on your own websites and docume
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/yourusername/sitesense
-   cd sitesense
+   git clone https://github.com/yourusername/smartdomain
+   cd smartdomain
    ```
 
 2. **Supabase Database**:
@@ -106,4 +106,4 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for gui
 
 ## 📄 License
 
-SiteSense AI is open-source software licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+SmartDomain is open-source software licensed under the **MIT License**. See [LICENSE](LICENSE) for details.

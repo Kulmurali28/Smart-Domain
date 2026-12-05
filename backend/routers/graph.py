@@ -46,7 +46,7 @@ async def rebuild_graph(bot_id: str, background_tasks: BackgroundTasks):
             try:
                 logger.info(f"Starting graph rebuild for bot: {bot_id}")
                 # Fetch all chunks (this assumes we have a way to get chunks for a bot)
-                # In SiteSense, Chroma is used. 
+                # In SmartDomain, Pinecone is used. 
                 chunks = await get_all_chunks(bot_id)
                 
                 # To avoid over-using LLM, we might want to sample or group chunks

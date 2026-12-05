@@ -1,6 +1,6 @@
-# 💻 SiteSense AI — Local Setup Guide
+# 💻 SmartDomain — Local Setup Guide
 
-This guide will walk you through setting up the SiteSense AI platform on a new development machine.
+This guide will walk you through setting up the SmartDomain platform on a new development machine.
 
 ---
 
@@ -22,7 +22,7 @@ Before you begin, ensure you have the following installed:
 1.  **Clone the Repository**:
     ```bash
     git clone <your-repo-url>
-    cd SiteSence/backend
+    cd SmartDomain/backend
     ```
 
 2.  **Create a Virtual Environment**:

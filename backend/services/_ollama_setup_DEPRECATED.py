@@ -1,5 +1,5 @@
 """
-SiteSense AI — Ollama Setup & Embedding Service
+SmartDomain — Ollama Setup & Embedding Service
 
 Configures LlamaIndex to use Ollama for both LLM generation
 (mistral) and embedding (nomic-embed-text).

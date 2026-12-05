@@ -1,6 +1,6 @@
 # Deployment Guide
 
-Follow this guide to deploy SiteSense AI to production using **Supabase**, **Railway**, and **Vercel**.
+Follow this guide to deploy SmartDomain to production using **Supabase**, **Railway**, and **Vercel**.
 
 ## Prerequisites
 - GitHub account + repository

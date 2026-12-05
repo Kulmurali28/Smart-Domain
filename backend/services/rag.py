@@ -1,7 +1,7 @@
 """
-SiteSense AI — RAG (Retrieval Augmented Generation) Pipeline
+SmartDomain — RAG (Retrieval Augmented Generation) Pipeline
 
-The intelligence core of SiteSense.  Every user question flows
+The intelligence core of SmartDomain.  Every user question flows
 through this 5-stage pipeline:
 
     1. Embed query   (Voyage AI or OpenAI)

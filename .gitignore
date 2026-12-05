@@ -8,6 +8,8 @@ venv/
 
 # Environment (SECRETS)
 .env
+.env.*
+!.env.example
 .env.local
 .env.production
 .env.development
@@ -17,7 +19,7 @@ venv/
 node_modules/
 out/
 
-# SiteSense Data (Persistent)
+# SmartDomain Data (Persistent)
 chroma_data/
 *.db
 uploads/

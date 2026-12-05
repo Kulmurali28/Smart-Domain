@@ -5,7 +5,7 @@ from jose import jwk, jwt
 from jose.exceptions import JWTError
 from config import settings
 
-logger = logging.getLogger("sitesense.jwk")
+logger = logging.getLogger("smartdomain.jwk")
 
 _jwks_cache = None
 

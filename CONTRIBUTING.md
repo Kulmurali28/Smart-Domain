@@ -1,13 +1,13 @@
-# Contributing to SiteSense AI
+# Contributing to SmartDomain
 
-Thank you for your interest in contributing to **SiteSense AI**! We're excited to have you.
+Thank you for your interest in contributing to **SmartDomain**! We're excited to have you.
 
 ## 🏁 Getting Started
 1. **Fork** the repository on GitHub.
 2. **Clone** your fork locally:
    ```bash
-   git clone https://github.com/yourusername/sitesense-ai.git
-   cd sitesense-ai
+   git clone https://github.com/yourusername/smartdomain.git
+   cd smartdomain
    ```
 3. Follow the **Quick Start** instructions in the `README.md` to get both the backend and frontend running.
 4. Create a new branch for your feature or fix:

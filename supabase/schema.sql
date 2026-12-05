@@ -1,4 +1,4 @@
--- SiteSense AI — Supabase Database Schema
+-- SmartDomain — Supabase Database Schema
 -- Run this in the Supabase SQL Editor once.
 
 -- 1. EXTENSIONS

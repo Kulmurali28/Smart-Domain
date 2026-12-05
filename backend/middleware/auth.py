@@ -5,7 +5,7 @@ from config import settings
 
 import logging
 
-logger = logging.getLogger("sitesense.auth")
+logger = logging.getLogger("smartdomain.auth")
 
 from .jwk_loader import verify_token
 

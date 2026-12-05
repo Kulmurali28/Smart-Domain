@@ -19,8 +19,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "QueryNest AI",
-  description: "Local-first multi-tenant RAG chatbot platform",
+  title: "SmartDomain",
+  description: "Multi-tenant RAG chatbot platform",
 };
 
 export default function RootLayout({

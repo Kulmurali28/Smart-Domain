@@ -9,7 +9,7 @@ from schemas.chat import ChatbotResponse
 from database import get_api_key
 from config import settings
 
-log = logging.getLogger("sitesense.llm")
+log = logging.getLogger("smartdomain.llm")
 
 # Valid model names for Gemini (including 2.x family)
 GEMINI_VARIANTS = [

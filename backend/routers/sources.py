@@ -1,5 +1,5 @@
 """
-SiteSense AI — Sources Router
+SmartDomain — Sources Router
 
 Manages content sources (URLs, PDFs) and triggers
 ingestion as background tasks.

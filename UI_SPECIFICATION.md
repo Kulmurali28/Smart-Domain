@@ -1,16 +1,16 @@
-# SiteSense UI/UX Specification Guide
+# SmartDomain UI/UX Specification Guide
 
-This document defines the comprehensive UI/UX design system for the **SiteSense AI** platform. It covers the visual language, component geometry, layout architecture, and dynamic behavior to ensure a premium, consistent, and "wow" experience across the entire project.
+This document defines the comprehensive UI/UX design system for the **SmartDomain** platform. It covers the visual language, component geometry, layout architecture, and dynamic behavior to ensure a premium, consistent, and "wow" experience across the entire project.
 
 ---
 
 ## 1. Design Philosophy
-SiteSense uses a **Modern Professional** aesthetic, combining "Glassmorphism" elements with a sleek, data-driven layout. The design is built on **Shadcn/UI** and powered by **Tailwind CSS v4** with **OKLCH** color tokens for superior color reproduction and accessibility.
+SmartDomain uses a **Modern Professional** aesthetic, combining "Glassmorphism" elements with a sleek, data-driven layout. The design is built on **Shadcn/UI** and powered by **Tailwind CSS v4** with **OKLCH** color tokens for superior color reproduction and accessibility.
 
 ---
 
 ## 2. Color Palette (OKLCH System)
-SiteSense utilizes a dynamic color system that adapts perfectly to Light and Dark modes.
+SmartDomain utilizes a dynamic color system that adapts perfectly to Light and Dark modes.
 
 ### A. Base Colors
 | Element | Light Mode (OKLCH) | Dark Mode (OKLCH) |
@@ -25,7 +25,7 @@ SiteSense utilizes a dynamic color system that adapts perfectly to Light and Dar
 ---
 
 ## 3. Component Geometry (Shapes & Sizes)
-SiteSense prioritizes soft edges and modern spacing for a premium feel.
+SmartDomain prioritizes soft edges and modern spacing for a premium feel.
 
 ### B. Shapes (Corner Radii)
 - **Base Radius (`--radius`)**: `0.625rem` (10px)
@@ -87,7 +87,7 @@ This section details the functional and visual requirements for every core route
 
 ### A. Landing Page (`/`)
 *   **Purpose**: Product awareness and high-conversion landing.
-*   **Header**: Sticky navigation with Glassmorphism blur, Logo (SiteSense), Features link, Pricing link, and a "Get Started" CTA button.
+*   **Header**: Sticky navigation with Glassmorphism blur, Logo (SmartDomain), Features link, Pricing link, and a "Get Started" CTA button.
 *   **Hero Section**: Large sans-serif heading (`text-5xl` to `text-6xl`) with dynamic text color. Centered "Start for Free" CTA. Animated background mesh.
 *   **Feature Grid**: 3-column layout showcasing RAG (Retrieval-Augmented Generation), Multi-Source Ingestion, and Custom Styling.
 *   **Footer**: Links to Docs, Twitter, GitHub, and Trademark info.

@@ -1,6 +1,6 @@
 # Supabase Setup
 
-SiteSense AI uses **Supabase** (PostgreSQL + Auth) as its primary database and authentication provider.
+SmartDomain uses **Supabase** (PostgreSQL + Auth) as its primary database and authentication provider.
 
 ## 🚀 Setup Steps
 

@@ -1,5 +1,5 @@
 """
-SiteSense AI — Vector DB Service (Pinecone Edition)
+SmartDomain — Vector DB Service (Pinecone Edition)
 
 This version replaces ChromaDB with Pinecone Serverless to support
 Render deployments without needing persistent local storage disks.

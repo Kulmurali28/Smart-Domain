@@ -1,6 +1,6 @@
-# 🚀 SiteSense AI — Comprehensive Technical Documentation
+# 🚀 SmartDomain — Comprehensive Technical Documentation
 
-SiteSense AI is a premium, multi-tenant **Retrieval-Augmented Generation (RAG)** platform designed to transform static websites and documents into intelligent, interactive AI assistants. It provides businesses with a seamless way to ingest their knowledge base and deploy a secure, domain-bound chat widget in minutes.
+SmartDomain is a premium, multi-tenant **Retrieval-Augmented Generation (RAG)** platform designed to transform static websites and documents into intelligent, interactive AI assistants. It provides businesses with a seamless way to ingest their knowledge base and deploy a secure, domain-bound chat widget in minutes.
 
 ---
 
@@ -71,7 +71,7 @@ graph TD
 
 ## 🌟 Project Overview
 
-**SiteSense AI** solves the "hallucination problem" of standard LLMs by grounding responses in a specific knowledge base. 
+**SmartDomain** solves the "hallucination problem" of standard LLMs by grounding responses in a specific knowledge base. 
 
 ### Core Capabilities:
 *   **Intelligent Ingestion**: Automatically crawls websites and processes complex PDFs/Excels.
@@ -170,7 +170,7 @@ When a visitor asks a question:
 *   **Rate Limiting**: [SlowAPI](https://github.com/laurentS/slowapi) prevents brute-force scraping or spam attacks on the LLM endpoints.
 
 #### **🛡️ The "Anti-Theft" Mechanism (Highly Important)**
-If a malicious user copy-pastes your chatbot's `<script>` tag and tries to embed it on *their* website, it will **not work**. This is because SiteSense uses a dual-verification handshake:
+If a malicious user copy-pastes your chatbot's `<script>` tag and tries to embed it on *their* website, it will **not work**. This is because SmartDomain uses a dual-verification handshake:
 1.  **Origin Header Lock**: When the script loads, the backend checks the browser's `Origin` header. If it doesn't exactly match your whitelisted domain (e.g., `yourbusiness.com`), the server returns a `403 Forbidden` error.
 2.  **Handshake Failure**: Without a valid domain match, the backend refuses to generate the "Widget Session Token." This token is mathematically required for the chatbot UI to even display its welcome message.
 3.  **Cross-Origin Isolation**: Even if they attempt to "spoof" headers via a proxy, CORS (Cross-Origin Resource Sharing) policies in the browser will block the script from receiving any data from our servers.
@@ -202,7 +202,7 @@ We prioritize business data integrity and user privacy:
 ## 🚀 Advanced Engineering Details
 
 ### **Multi-LLM Fallback System**
-SiteSense implements a robust fallback mechanism. If the primary provider (e.g., Anthropic) hits a quota limit or becomes unresponsive, the system can automatically switch to a fallback provider (e.g., Google Gemini) to ensure 100% uptime for the chat widget.
+SmartDomain implements a robust fallback mechanism. If the primary provider (e.g., Anthropic) hits a quota limit or becomes unresponsive, the system can automatically switch to a fallback provider (e.g., Google Gemini) to ensure 100% uptime for the chat widget.
 
 ### **Hybrid Context Search**
 Instead of simple similarity search, we use a hybrid approach combining **Vector Search** (semantic) with **Keyword Search** (exact matching) to ensure that specific product terms or technical jargon are always found accurately.
@@ -213,4 +213,4 @@ Our ingestion pipeline includes specialized logic for extracting tabular data fr
 ---
 
 > [!IMPORTANT]
-> This documentation is intended for technical stakeholders and developers. For setup instructions, please refer to [DEPLOYMENT.md](file:///c:/Users/Admin/OneDrive/Desktop/HM/EDI/SiteSence/DEPLOYMENT.md).
+> This documentation is intended for technical stakeholders and developers. For setup instructions, please refer to [DEPLOYMENT.md](DEPLOYMENT.md).

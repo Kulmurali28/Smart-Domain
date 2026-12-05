@@ -1,5 +1,5 @@
 """
-SiteSense AI — Chat Router
+SmartDomain — Chat Router
 
 The public-facing endpoint hit by the embeddable widget.
 Runs the full RAG pipeline and logs the conversation.

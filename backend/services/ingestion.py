@@ -1,5 +1,5 @@
 """
-SiteSense AI — Ingestion Service
+SmartDomain — Ingestion Service
 
 Pipeline: Extract text → Clean → Chunk → Embed → Store in ChromaDB
                                                  → Update SQLite status

@@ -1,5 +1,5 @@
 """
-SiteSense AI — Analytics Router
+SmartDomain — Analytics Router
 
 Read-only endpoints for the admin dashboard:
 analytics summary, conversations, unanswered questions, leads.

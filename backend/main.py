@@ -1,8 +1,8 @@
 """
-SiteSense AI — FastAPI Application Entrypoint
+SmartDomain — FastAPI Application Entrypoint
 
 Multi-tenant RAG chatbot platform.
-Stage 2: authentication enabled, CORS tightened, Supabase + ChromaDB.
+Stage 2: authentication enabled, CORS tightened, Supabase + Pinecone.
 """
 
 import asyncio
@@ -49,7 +49,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(name)s — %(message)s",
 )
-logger = logging.getLogger("sitesense")
+logger = logging.getLogger("smartdomain")
 
 # ---------------------------------------------------------------------------
 # Rate Limiting
@@ -100,23 +100,23 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.error(f"CRITICAL: Default LLM validation failed: {str(e)}")
             # We don't exit(1) to allow the dashboard to stay accessible for config
-            logger.info("SiteSense AI started with warnings (LLM issues)")
+            logger.info("SmartDomain started with warnings (LLM issues)")
             yield
             return
 
-    logger.info("SiteSense AI started successfully ✔")
+    logger.info("SmartDomain started successfully ✔")
 
     yield
 
     # ── SHUTDOWN ─────────────────────────────────────────────
-    logger.info("SiteSense AI shutting down …")
+    logger.info("SmartDomain shutting down …")
 
 
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
 app = FastAPI(
-    title="SiteSense AI",
+    title="SmartDomain",
     version="1.1.0",
     description="Multi-tenant RAG chatbot platform (Supabase + Cloud AI APIs)",
     lifespan=lifespan,
@@ -183,7 +183,7 @@ app.include_router(graph_router)
 @app.get("/", tags=["system"])
 async def root():
     """Root redirect / welcome message to prevent 404 logs."""
-    return {"status": "ok", "message": "SiteSense AI Backend API is running"}
+    return {"status": "ok", "message": "SmartDomain Backend API is running"}
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():

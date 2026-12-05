@@ -1,5 +1,5 @@
 """
-SiteSense AI — Tenants Router
+SmartDomain — Tenants Router
 
 CRUD operations for tenants (chatbot instances).
 Secured with admin JWT (CurrentUser).
