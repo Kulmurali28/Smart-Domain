@@ -4,6 +4,8 @@ import json
 import logging
 import asyncio
 import networkx as nx
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import io
 import base64
