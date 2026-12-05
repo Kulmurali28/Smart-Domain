@@ -89,6 +89,17 @@ def _allowed_admin_origins() -> set[str]:
     return origins
 
 
+def _is_allowed_admin_origin(norm_origin: str) -> bool:
+    if not norm_origin:
+        return False
+    if norm_origin in _allowed_admin_origins():
+        return True
+    # Allow Vercel git-branch/preview URLs for this project (e.g. smart-domain-git-main-*.vercel.app)
+    if norm_origin.startswith("https://smart-domain-") and norm_origin.endswith(".vercel.app"):
+        return True
+    return False
+
+
 def _is_widget_route(path: str) -> bool:
     return path.startswith("/api/widget/") or path.startswith("/api/chat")
 
@@ -204,8 +215,7 @@ async def scoped_cors_middleware(request: Request, call_next):
         if is_widget:
             allow_origin_header = origin
         else:
-            allowed_admin = _allowed_admin_origins()
-            if norm_origin in allowed_admin:
+            if _is_allowed_admin_origin(norm_origin):
                 allow_origin_header = origin
 
     if request.method == "OPTIONS":
