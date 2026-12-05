@@ -339,7 +339,13 @@ export async function rebuildGraph(botId: string): Promise<{ status: string; mes
   });
 }
 
-export async function getGraphData(botId: string): Promise<any> {
-  return apiFetch<any>(`/graph/${encodeURIComponent(botId)}`);
+export type GraphDataResponse = {
+  nodes: { id: string; label?: string }[];
+  edges: { from: string; to: string; label?: string }[];
+  summary?: { node_count: number; edge_count: number };
+};
+
+export async function getGraphData(botId: string): Promise<GraphDataResponse> {
+  return apiFetch<GraphDataResponse>(`/graph/${encodeURIComponent(botId)}`);
 }
 

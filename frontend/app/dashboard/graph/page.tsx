@@ -1,37 +1,57 @@
 "use client"
 
 import * as React from "react"
-import { Network, RefreshCw, Share2, ZoomIn, Info, Loader2 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Network, RefreshCw, ZoomIn, Info, Loader2 } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useTenantContext } from "@/lib/tenant-context"
-import { getGraphData, rebuildGraph } from "@/lib/api"
+import { getGraphData, rebuildGraph, type GraphDataResponse } from "@/lib/api"
 // Dynamically import ForceGraph to avoid SSR issues
 import dynamic from 'next/dynamic'
 
 const ForceGraph2D = dynamic(() => import('react-force-graph-2d'), { ssr: false })
 
+type GraphNode = {
+  id: string
+  label?: string
+  val?: number
+  x?: number
+  y?: number
+  __bckgDimensions?: [number, number]
+}
+
+type GraphLink = {
+  source: string
+  target: string
+  label?: string
+}
+
+type ForceGraphData = {
+  nodes: GraphNode[]
+  links: GraphLink[]
+}
+
 export default function KnowledgeGraphPage() {
   const { activeTenant } = useTenantContext()
-  const [graphData, setGraphData] = React.useState<any>(null)
+  const [graphData, setGraphData] = React.useState<ForceGraphData | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [generating, setGenerating] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   // Store ref to the graph instance for zooming
-  const fgRef = React.useRef<any>(null)
+  const fgRef = React.useRef<{ zoomToFit?: (durationMs?: number, padding?: number) => void } | null>(null)
 
   const fetchGraph = React.useCallback(async () => {
     if (!activeTenant) return
     setLoading(true)
     setError(null)
     try {
-      const data = await getGraphData(activeTenant.bot_id)
+      const data: GraphDataResponse = await getGraphData(activeTenant.bot_id)
       if (data && data.nodes && data.nodes.length > 0) {
         // Map data to match react-force-graph expectations (source/target instead of from/to)
-        const mappedData = {
-          nodes: data.nodes.map((n: any) => ({ ...n, val: 20 })), // default size
-          links: data.edges.map((e: any) => ({
+        const mappedData: ForceGraphData = {
+          nodes: data.nodes.map((n) => ({ ...n, val: 20 })), // default size
+          links: data.edges.map((e) => ({
             source: e.from,
             target: e.to,
             label: e.label
@@ -41,7 +61,7 @@ export default function KnowledgeGraphPage() {
       } else {
         setGraphData(null)
       }
-    } catch (e) {
+    } catch {
       setError("Failed to load knowledge network.")
     } finally {
       setLoading(false)
@@ -60,7 +80,7 @@ export default function KnowledgeGraphPage() {
       } else {
         setError("Failed to trigger graph generation.")
       }
-    } catch (e) {
+    } catch {
       setError("Error communicating with intelligence engine.")
     } finally {
       setGenerating(false)
@@ -72,21 +92,21 @@ export default function KnowledgeGraphPage() {
   }, [fetchGraph])
 
   const zoomToFit = () => {
-    if (fgRef.current) {
+    if (fgRef.current?.zoomToFit) {
       fgRef.current.zoomToFit(400, 20)
     }
   }
 
-  // Node drawing logic to match the pill-shape from the video
-  const paintNode = React.useCallback((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
+  // Node drawing logic
+  const paintNode = React.useCallback((rawNode: object, ctx: CanvasRenderingContext2D, globalScale: number) => {
+    const node = rawNode as GraphNode;
     const label = node.label || node.id;
     const fontSize = 12 / globalScale;
     ctx.font = `${fontSize}px "Inter", sans-serif`;
     const textWidth = ctx.measureText(label).width;
-    const bckgDimensions = [textWidth + fontSize * 2, fontSize + fontSize * 1.5]; // some padding
+    const bckgDimensions: [number, number] = [textWidth + fontSize * 2, fontSize + fontSize * 1.5]; // some padding
 
-    // Determine color based on node type/degree (mocked here for aesthetics)
-    // Root or central nodes get purple, others get teal or green
+    // Root or central nodes get purple, others get teal
     const color = node.id.includes("Lecture") || node.id.includes("DBMS") 
         ? "#5b21b6"  // Deep Purple
         : "#0d9488"; // Teal
@@ -95,8 +115,8 @@ export default function KnowledgeGraphPage() {
     
     // Draw pill shape
     const radius = bckgDimensions[1] / 2;
-    const x = node.x - bckgDimensions[0] / 2;
-    const y = node.y - bckgDimensions[1] / 2;
+    const x = (node.x ?? 0) - bckgDimensions[0] / 2;
+    const y = (node.y ?? 0) - bckgDimensions[1] / 2;
     const w = bckgDimensions[0];
     const h = bckgDimensions[1];
 
@@ -122,13 +142,14 @@ export default function KnowledgeGraphPage() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, node.x, node.y);
+    ctx.fillText(label, node.x ?? 0, node.y ?? 0);
 
     // Save bounding box for hover hit-testing
     node.__bckgDimensions = bckgDimensions; 
   }, []);
 
-  const pointerArea = React.useCallback((node: any, color: string, ctx: CanvasRenderingContext2D) => {
+  const pointerArea = React.useCallback((rawNode: object, color: string, ctx: CanvasRenderingContext2D) => {
+      const node = rawNode as GraphNode;
       const bckgDimensions = node.__bckgDimensions;
       if (!bckgDimensions) return;
       const bckgW = bckgDimensions[0];
@@ -137,8 +158,8 @@ export default function KnowledgeGraphPage() {
       ctx.fillStyle = color;
       
       const radius = bckgH / 2;
-      const x = node.x - bckgW / 2;
-      const y = node.y - bckgH / 2;
+      const x = (node.x ?? 0) - bckgW / 2;
+      const y = (node.y ?? 0) - bckgH / 2;
       const w = bckgW;
       const h = bckgH;
 
@@ -189,6 +210,13 @@ export default function KnowledgeGraphPage() {
         </div>
       </div>
 
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <Card className="lg:col-span-3 overflow-hidden border-none shadow-2xl bg-white backdrop-blur-xl relative h-[700px]">
            <CardHeader className="absolute top-0 w-full z-10 border-b border-gray-200 bg-white/80 backdrop-blur-sm">
@@ -214,7 +242,7 @@ export default function KnowledgeGraphPage() {
               ) : graphData ? (
                 <div className="h-full w-full pt-[70px]">
                     <ForceGraph2D
-                      ref={fgRef}
+                      ref={fgRef as React.RefObject<never>}
                       graphData={graphData}
                       nodeCanvasObject={paintNode}
                       nodePointerAreaPaint={pointerArea}
@@ -237,8 +265,8 @@ export default function KnowledgeGraphPage() {
                    <div>
                       <h3 className="text-xl font-bold text-slate-800 mb-2">No Knowledge Map Generated</h3>
                       <p className="text-slate-500 text-sm leading-relaxed">
-                        The intelligence engine hasn't parsed your documents into a relational network yet. 
-                        Click "Generate Graph" to build your semantic hub.
+                        The intelligence engine hasn&apos;t parsed your documents into a relational network yet. 
+                        Click &quot;Generate Graph&quot; to build your semantic hub.
                       </p>
                    </div>
                    <Button onClick={generateGraph} className="bg-teal-600 hover:bg-teal-700 text-white border-none px-8">
@@ -279,7 +307,7 @@ export default function KnowledgeGraphPage() {
              <Info className="h-4 w-4" />
              <AlertTitle className="text-xs font-bold">Network Insight</AlertTitle>
              <AlertDescription className="text-[10px] opacity-90 leading-relaxed mt-1">
-               The graph visualizes how information segments link together dynamically. Highly connected nodes represent "Single Source of Truth" clusters in your data.
+               The graph visualizes how information segments link together dynamically. Highly connected nodes represent &quot;Single Source of Truth&quot; clusters in your data.
              </AlertDescription>
            </Alert>
         </div>

@@ -6,6 +6,8 @@ import type {
   FieldPath,
   FieldValues,
   ControllerRenderProps,
+  SubmitHandler,
+  UseFormReturn,
 } from "react-hook-form"
 import { Controller, FormProvider, useFormContext } from "react-hook-form"
 
@@ -18,16 +20,13 @@ function Form<TFieldValues extends FieldValues>({
   children,
   className,
 }: {
-  form: {
-    handleSubmit: (cb: (values: TFieldValues) => any) => any
-    control: Control<TFieldValues>
-  }
-  onSubmit: (values: TFieldValues) => any
+  form: UseFormReturn<TFieldValues>
+  onSubmit: SubmitHandler<TFieldValues>
   children: React.ReactNode
   className?: string
 }) {
   return (
-    <FormProvider {...(form as any)}>
+    <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className={cn("space-y-6", className)}>
         {children}
       </form>

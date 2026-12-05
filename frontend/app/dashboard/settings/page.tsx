@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { 
-  Zap, Cpu, Brain, Sparkles, Key, 
+  Zap, Brain, Sparkles, 
   Trash2, ExternalLink, ShieldCheck, 
   LogOut, Mail, Database, Loader2
 } from "lucide-react"
@@ -79,8 +79,8 @@ export default function SettingsPage() {
         
         const data = await getProviders()
         setProviders(data)
-      } catch (e: any) {
-        toast.error("Failed to load settings: " + e.message)
+      } catch (e: unknown) {
+        toast.error("Failed to load settings: " + (e instanceof Error ? e.message : "Unknown error"))
       } finally {
         setLoading(false)
       }
@@ -102,8 +102,8 @@ export default function SettingsPage() {
       setProviders(updated)
       setNewKeys(prev => ({ ...prev, [providerId]: "" }))
       toast.success(`${providerId} key saved successfully`)
-    } catch (e: any) {
-      toast.error("Failed to save key: " + e.message)
+    } catch (e: unknown) {
+      toast.error("Failed to save key: " + (e instanceof Error ? e.message : "Unknown error"))
     } finally {
       setSavingId(null)
     }
@@ -117,8 +117,8 @@ export default function SettingsPage() {
       const updated = await getProviders()
       setProviders(updated)
       toast.success(`${providerId} key removed`)
-    } catch (e: any) {
-      toast.error("Failed to remove key: " + e.message)
+    } catch (e: unknown) {
+      toast.error("Failed to remove key: " + (e instanceof Error ? e.message : "Unknown error"))
     }
   }
 

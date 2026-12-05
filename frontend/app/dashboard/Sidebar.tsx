@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 
-import { Badge } from "@/components/ui/badge"
 import {
   Select,
   SelectContent,

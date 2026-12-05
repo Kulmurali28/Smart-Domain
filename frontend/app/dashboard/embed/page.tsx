@@ -99,7 +99,7 @@ export default function EmbedPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            <span className="font-medium text-foreground">Step 1:</span> Add your domain to "Allowed Domains" in bot settings.
+            <span className="font-medium text-foreground">Step 1:</span> Add your domain to &quot;Allowed Domains&quot; in bot settings.
           </p>
           <p>
             <span className="font-medium text-foreground">Step 2:</span> Copy the embed code code above.
@@ -113,7 +113,7 @@ export default function EmbedPage() {
             <AlertTitle className="text-blue-800">Security Note</AlertTitle>
             <AlertDescription className="text-blue-700 text-xs">
               Your bot is protected by domain whitelisting and session-bound JWTs. 
-              Only the websites you explicitly authorize in the "Allowed Domains" list can use this widget.
+              Only the websites you explicitly authorize in the &quot;Allowed Domains&quot; list can use this widget.
             </AlertDescription>
           </Alert>
           <Alert className="mt-4">
