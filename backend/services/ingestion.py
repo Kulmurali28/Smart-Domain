@@ -256,29 +256,34 @@ async def ingest_url(
         logger.info(f"Starting ingestion for URL: {validated_url}")
 
         content = ""
-        # Tier 1: Try Crawl4AI (Browser mode)
+        # Tier 1: Fast, low-memory HTTPX fetch (prevents 512MB OOM on Render Free Tier)
         try:
-            config = CrawlerRunConfig(
-                cache_mode="bypass",
-                excluded_tags=["nav", "footer", "script", "style"],
-            )
-            async with AsyncWebCrawler() as crawler:
-                result = await crawler.arun(url=validated_url, config=config)
-                
-            if result and (result.markdown or result.markdown_v2):
-                content = result.markdown or result.markdown_v2.raw_markdown
-                logger.info("Content extracted via Crawl4AI browser")
-        except Exception as e:
-            logger.warning(f"Crawl4AI failed (Windows browser error?), using fallback: {str(e)}")
-
-        # Tier 2: Fallback to HTTPX (Static mode with SSRF-safe redirects)
-        if not content:
             html = await _safe_http_get_text(validated_url)
-            # Remove Boilerplate (scripts, styles, nav, footer)
             html = re.sub(r'<(script|style|nav|footer|header).*?>.*?</\1>', '', html, flags=re.DOTALL | re.IGNORECASE)
-            content = re.sub(r'<[^>]+>', ' ', html)
-            content = re.sub(r'\s+', ' ', content).strip()
-            logger.info("Content extracted via HTTPX fallback")
+            static_text = re.sub(r'<[^>]+>', ' ', html)
+            static_text = re.sub(r'\s+', ' ', static_text).strip()
+            if len(static_text) >= 150:
+                content = static_text
+                logger.info("Content extracted via fast HTTPX")
+        except Exception as e:
+            logger.warning(f"HTTPX static fetch failed, trying Crawl4AI: {str(e)}")
+
+        # Tier 2: Fallback to Crawl4AI (Browser mode) only if static HTML was sparse/JS-rendered
+        if not content:
+            try:
+                config = CrawlerRunConfig(
+                    cache_mode="bypass",
+                    excluded_tags=["nav", "footer", "script", "style"],
+                    page_timeout=15000,
+                )
+                async with AsyncWebCrawler() as crawler:
+                    result = await crawler.arun(url=validated_url, config=config)
+
+                if result and (result.markdown or result.markdown_v2):
+                    content = result.markdown or result.markdown_v2.raw_markdown
+                    logger.info("Content extracted via Crawl4AI browser")
+            except Exception as e:
+                logger.warning(f"Crawl4AI failed: {str(e)}")
 
         if not content:
             raise ValueError(f"Failed to extract any content from {validated_url}")
