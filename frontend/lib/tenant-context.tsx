@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { getTenants, type Tenant } from "@/lib/api"
+import { createSupabaseBrowserClient } from "@/lib/supabase-browser"
 
 type TenantContextValue = {
   activeTenant: Tenant | null
@@ -32,25 +33,26 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     setTenants(list)
 
     setActiveTenantState((prev) => {
-      // Preserve the currently selected tenant if it still exists.
       if (prev && list.some((t) => t.id === prev.id)) return prev
       return list[0] ?? null
     })
   }, [])
 
   React.useEffect(() => {
-    // Load tenants once on mount.
-    refreshTenants().catch(() => {
-      // Stage 1: no auth. On failure keep the app usable with empty state.
-      setTenants([])
-      setActiveTenantState(null)
-    })
-    
-    // Listen to Supabase auth state changes to clear/refresh tenants properly
-    const { createSupabaseBrowserClient } = require("@/lib/supabase-browser")
     const supabase = createSupabaseBrowserClient()
+
+    // Only fetch tenants when a valid Supabase session exists
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        refreshTenants().catch(() => {
+          setTenants([])
+          setActiveTenantState(null)
+        })
+      }
+    })
+
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      (event: string, session: any) => {
+      (event: string) => {
         if (event === "SIGNED_OUT") {
           setTenants([])
           setActiveTenantState(null)
@@ -78,4 +80,3 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
 
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>
 }
-

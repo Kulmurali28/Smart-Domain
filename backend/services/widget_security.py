@@ -1,7 +1,37 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import Header, HTTPException, Request, Depends
+import ipaddress
+import logging
+from urllib.parse import urlparse
+
+from fastapi import Header, HTTPException, Request
 from jose import jwt, JWTError
 from config import settings
+
+
+def normalize_origin(origin: str | None) -> str:
+    """Normalize an HTTP origin to lowercase scheme://netloc (no trailing slash)."""
+    if not origin:
+        return ""
+    raw = origin.strip().rstrip("/")
+    parsed = urlparse(raw)
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+    return raw.lower()
+
+
+def _is_dev_local_origin(origin: str) -> bool:
+    parsed = urlparse(origin)
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return False
+    if host in ("localhost", "127.0.0.1", "::1"):
+        return True
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        return ip_obj.is_loopback or ip_obj.is_private
+    except ValueError:
+        return False
+
 
 # ── LAYER 1: Domain Validation ──────────────────────────
 
@@ -12,32 +42,28 @@ def validate_origin(
     """
     Returns True if origin is allowed.
     - If '*' is in allowed_origins, all origins are accepted.
-    - In development (ENVIRONMENT=development), any local origin is allowed if nothing else is specified.
-    - Otherwise, strictly cross-match origin against the allowed list.
+    - In development (ENVIRONMENT=development), localhost/private-IP origins are allowed.
+    - In production, allowed_origins must be non-empty and match the normalized origin.
     """
-    # 1. Broad development bypass
     if settings.ENVIRONMENT == "development":
-        # Always allow localhost, 127.0.0.1 and private network IPs in dev
-        if origin and any(x in origin for x in ["localhost", "127.0.0.1", "192.168.", "10."]):
+        if origin and _is_dev_local_origin(origin):
             return True
-        # If no origins configured in dev, allow all
         if not allowed_origins:
             return True
 
-    # 2. Production checks
     if not allowed_origins:
-        return False # Production MUST specify origins
-    
-    # Wildcard support
+        return False
+
     if "*" in allowed_origins:
         return True
 
-    if origin is None:
+    if not origin:
         return False
-    
-    # 3. Strict normalized comparison
-    normalized_origin = origin.rstrip("/")
-    return normalized_origin in [o.rstrip("/") for o in allowed_origins]
+
+    normalized_origin = normalize_origin(origin)
+    normalized_allowed = {normalize_origin(o) for o in allowed_origins if o and o.strip()}
+    return normalized_origin in normalized_allowed
+
 
 # ── LAYER 2: Widget Session JWT ──────────────────────────
 
@@ -46,122 +72,112 @@ def create_widget_token(
     domain: str
 ) -> str:
     """Creates short-lived JWT for widget sessions."""
-    # Use timezone-aware UTC to prevent Windows host clock offset issues
     now = datetime.now(timezone.utc)
-    
-    # Safety: ensure duration is positive
     duration = max(1, settings.WIDGET_TOKEN_EXPIRE_MINUTES)
-    
+
     payload = {
         "bot_id": bot_id,
-        "domain": domain,
+        "domain": normalize_origin(domain),
         "type": "widget_session",
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=duration)).timestamp())
+        "exp": int((now + timedelta(minutes=duration)).timestamp()),
     }
-    
+
     return jwt.encode(
         payload,
         settings.WIDGET_JWT_SECRET,
-        algorithm="HS256"
+        algorithm="HS256",
     )
+
 
 def verify_widget_token(
     token: str,
-    bot_id: str
+    bot_id: str,
+    origin: str | None = None,
 ) -> dict:
-    """Verifies widget JWT and checks bot_id matches."""
-    import logging
+    """Verifies widget JWT, checks bot_id matches, and checks origin binding in production."""
     log = logging.getLogger("smartdomain.auth")
-    
+
     try:
-        # Added 10s leeway to account for slight clock skews
         payload = jwt.decode(
             token,
             settings.WIDGET_JWT_SECRET,
             algorithms=["HS256"],
-            options={"leeway": 10}
+            options={"leeway": 10},
         )
     except JWTError as e:
-        log.warning(f"Widget session token invalid/expired: {str(e)}")
+        log.warning(f"Widget session token invalid/expired: {e}")
         raise HTTPException(
             status_code=401,
-            detail=f"Widget session expired or invalid: {str(e)}"
+            detail="Widget session expired or invalid",
         )
-    
+
     if payload.get("type") != "widget_session":
         log.warning(f"Token type mismatch: {payload.get('type')}")
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid token type"
-        )
-    
-    # Use lowercase comparison for bot_id to avoid case-sensitivity bugs
-    if str(payload.get("bot_id")).lower() != str(bot_id).lower():
+        raise HTTPException(status_code=401, detail="Invalid token type")
+
+    if str(payload.get("bot_id", "")).lower() != str(bot_id).lower():
         log.warning(f"Token bot_id mismatch: {payload.get('bot_id')} vs {bot_id}")
-        raise HTTPException(
-            status_code=401,
-            detail="Token bot_id mismatch"
-        )
-    
+        raise HTTPException(status_code=401, detail="Token bot_id mismatch")
+
+    if settings.ENVIRONMENT != "development":
+        token_domain = normalize_origin(payload.get("domain"))
+        req_origin = normalize_origin(origin)
+        if token_domain and req_origin and token_domain != req_origin:
+            log.warning(f"Token origin mismatch: {token_domain} vs {req_origin}")
+            raise HTTPException(status_code=403, detail="Origin mismatch for widget session")
+
     return payload
+
 
 # ── LAYER 4: Token Refresh Detection ────────────────────
 
 def should_refresh_token(payload: dict) -> bool:
     """Returns True if token expires in less than 10 minutes."""
-    exp = datetime.utcfromtimestamp(payload.get("exp", 0))
-    remaining = (exp - datetime.utcnow()).total_seconds()
+    exp_ts = payload.get("exp", 0)
+    exp = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+    remaining = (exp - datetime.now(timezone.utc)).total_seconds()
     return remaining < 600
+
 
 # ── COMBINED DEPENDENCY ──────────────────────────────────
 
 async def verify_widget_request(
     request: Request,
     x_bot_id: str = Header(None),
-    authorization: str = Header(None)
+    authorization: str = Header(None),
 ) -> dict:
     """
     FastAPI dependency for /api/chat endpoint.
-    Validates all security layers.
-    Returns: {"tenant": dict, "jwt_payload": dict}
+    Validates bot existence, active flag, origin whitelist, and widget JWT.
     """
     import database
-    
-    # Check X-Bot-Id header
+
     if not x_bot_id:
-        raise HTTPException(
-            status_code=400,
-            detail="X-Bot-Id header required"
-        )
-    
-    # Get tenant
+        raise HTTPException(status_code=400, detail="X-Bot-Id header required")
+
     tenant = await database.get_tenant_by_bot_id(x_bot_id)
     if not tenant:
-        raise HTTPException(
-            status_code=404,
-            detail="Bot not found"
-        )
-    
-    # Validate origin (Layer 1)
+        raise HTTPException(status_code=404, detail="Bot not found")
+
+    if not tenant.get("is_active", True):
+        raise HTTPException(status_code=403, detail="This bot is currently disabled")
+
     origin = request.headers.get("origin")
     allowed = tenant.get("allowed_origins", [])
     if not validate_origin(origin, allowed):
         raise HTTPException(
             status_code=403,
-            detail="This domain is not authorized to use this bot. "
-                   "Add your domain in the bot settings."
+            detail="This domain is not authorized to use this bot. Add your domain in the bot settings.",
         )
-    
-    # Verify widget JWT (Layer 2)
+
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401,
-            detail="Widget session token required. "
-                   "Initialize the widget first."
+            detail="Widget session token required. Initialize the widget first.",
         )
-    
-    token = authorization.replace("Bearer ", "")
-    payload = verify_widget_token(token, x_bot_id)
-    
+
+    token = authorization[len("Bearer "):].strip()
+    payload = verify_widget_token(token, x_bot_id, origin=origin)
+
     return {"tenant": tenant, "jwt_payload": payload}

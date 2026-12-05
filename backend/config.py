@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     WIDGET_JWT_SECRET: str = "change-this-in-production"
     WIDGET_TOKEN_EXPIRE_MINUTES: int = 60
 
+    # Dedicated key for encrypting stored user LLM API keys (Fernet)
+    API_KEY_ENCRYPTION_KEY: str = ""
+
     # Rate limiting
     MAX_REQUESTS_PER_HOUR_PER_IP: int = 100
     MAX_REQUESTS_PER_DAY_PER_BOT: int = 1000

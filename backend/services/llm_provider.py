@@ -10,6 +10,7 @@ from database import get_api_key
 from config import settings
 
 log = logging.getLogger("smartdomain.llm")
+_gemini_lock = asyncio.Lock()
 
 # Valid model names for Gemini (including 2.x family)
 GEMINI_VARIANTS = [
@@ -159,14 +160,11 @@ async def validate_provider(provider: str, user_id: str) -> None:
     try:
         api_key = await get_provider_api_key(provider, user_id)
         if provider == LLMProvider.GEMINI:
-            genai.configure(api_key=api_key)
-            # Use a fast, low-cost variant for health check
-            # list_models is the authoritative way to check access
-            await asyncio.to_thread(genai.list_models)
+            async with _gemini_lock:
+                genai.configure(api_key=api_key)
+                await asyncio.to_thread(lambda: list(genai.list_models()))
         elif provider == LLMProvider.CLAUDE:
-            client = anthropic.Anthropic(api_key=api_key)
-            # Minimal health check for Claude
-            pass
+            anthropic.Anthropic(api_key=api_key)
         log.info(f"Connection to {provider} verified successfully.")
     except Exception as e:
         log.error(f"Provider {provider} validation failed: {str(e)}")
@@ -241,7 +239,6 @@ async def _call_gemini(
     response_schema: type,
     context: str
 ) -> tuple[dict, int]:
-    genai.configure(api_key=api_key)
     schema = response_schema.model_json_schema()
     tried_discovery = False
     
@@ -265,15 +262,16 @@ async def _call_gemini(
         if not m_path.startswith("models/"):
             m_path = f"models/{m_path}"
         
-        # We try to use the model, but we wrap it in a function we can retry
-        gemini_model = genai.GenerativeModel(
-            model_name=m_path,
-            system_instruction=full_system,
-            generation_config=genai.GenerationConfig(
-                response_mime_type="application/json"
+        async with _gemini_lock:
+            genai.configure(api_key=api_key)
+            gemini_model = genai.GenerativeModel(
+                model_name=m_path,
+                system_instruction=full_system,
+                generation_config=genai.GenerationConfig(
+                    response_mime_type="application/json"
+                )
             )
-        )
-        response = await asyncio.to_thread(gemini_model.generate_content, user_prompt)
+            response = await asyncio.to_thread(gemini_model.generate_content, user_prompt)
         
         if not response or not response.text:
             raise ValueError("Gemini returned an empty response")
@@ -311,8 +309,11 @@ async def _call_gemini(
         
         # AUTO-DISCOVERY: If 404, try calling for the list of models the key actually supports
         try:
+            tried_discovery = True
             log.info("Attempting auto-discovery of available Gemini models...")
-            models = await asyncio.to_thread(genai.list_models)
+            async with _gemini_lock:
+                genai.configure(api_key=api_key)
+                models = await asyncio.to_thread(lambda: list(genai.list_models()))
             available_names = [m.name for m in models if "generateContent" in m.supported_generation_methods]
             
             if available_names:

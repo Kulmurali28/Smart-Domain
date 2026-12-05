@@ -12,9 +12,11 @@ import string
 import uuid
 import logging
 import base64
+import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from cryptography.fernet import Fernet, InvalidToken
 from supabase import create_async_client, AsyncClient
 from config import settings
 
@@ -74,21 +76,27 @@ def _generate_uuid() -> str:
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
-def _xor_cipher(data: str, key: str) -> str:
-    """Simple XOR cipher for minimal encryption of API keys."""
-    if not key:
-        key = "default-secret-key"
-    return "".join(chr(ord(c) ^ ord(key[i % len(key)])) for i, c in enumerate(data))
+def _get_fernet() -> Fernet:
+    """Build a Fernet instance from API_KEY_ENCRYPTION_KEY (or dev fallback)."""
+    secret = settings.API_KEY_ENCRYPTION_KEY.strip()
+    if not secret:
+        if settings.ENVIRONMENT == "production":
+            raise RuntimeError("API_KEY_ENCRYPTION_KEY must be set in production.")
+        secret = settings.WIDGET_JWT_SECRET or "dev-only-fallback-secret"
+    digest = hashlib.sha256(secret.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
 
 def _encrypt_key(api_key: str) -> str:
-    """XOR encrypt and base64 encode."""
-    xor_ed = _xor_cipher(api_key, settings.WIDGET_JWT_SECRET)
-    return base64.b64encode(xor_ed.encode()).decode()
+    """Encrypt an API key using authenticated Fernet encryption."""
+    return _get_fernet().encrypt(api_key.encode("utf-8")).decode("utf-8")
 
-def _decrypt_key(encrypted_key: str) -> str:
-    """Decode base64 and XOR decrypt."""
-    decoded = base64.b64decode(encrypted_key.encode()).decode()
-    return _xor_cipher(decoded, settings.WIDGET_JWT_SECRET)
+def _decrypt_key(encrypted_key: str) -> str | None:
+    """Decrypt a Fernet-encrypted API key."""
+    try:
+        return _get_fernet().decrypt(encrypted_key.encode("utf-8")).decode("utf-8")
+    except (InvalidToken, Exception) as exc:
+        logger.warning(f"Failed to decrypt stored API key (key may need to be re-saved): {exc}")
+        return None
 
 # ---------------------------------------------------------------------------
 # Tenant Operations

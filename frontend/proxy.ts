@@ -57,8 +57,6 @@ export default proxy
 
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/login",
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
+    "/((?!_next/static|_next/image|favicon.ico|widget\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
   ],
 }

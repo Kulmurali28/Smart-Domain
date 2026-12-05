@@ -63,7 +63,7 @@ function SourceStatusBadge({ status }: { status: string }) {
       <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">Indexed</Badge>
     )
   }
-  if (s === "failed") {
+  if (s === "failed" || s === "error") {
     return <Badge variant="destructive">Failed</Badge>
   }
   return <Badge variant="outline">{status}</Badge>

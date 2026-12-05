@@ -38,6 +38,7 @@ from services.chroma import (
     delete_source_chunks,
 )
 from services.embeddings import get_embeddings_batch
+from services.url_validator import validate_public_url
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +138,7 @@ async def _run_pipeline(
     source_url: str,
     source_type: str,
     content: str,
+    user_id: str = "",
 ) -> dict:
     """
     Shared pipeline tail used by all ingest_* functions after
@@ -163,7 +165,7 @@ async def _run_pipeline(
         raise ValueError("Text chunking produced zero chunks.")
 
     # --- Embed ---
-    embeddings = await get_embeddings_batch(chunks, input_type="document")
+    embeddings = await get_embeddings_batch(chunks, input_type="document", user_id=user_id)
 
     # --- Build metadata & IDs ---
     metadatas = [
@@ -224,17 +226,34 @@ async def _fail_source(source_id: str, error: Exception) -> dict:
 #  URL INGESTION
 # ===================================================================
 
+async def _safe_http_get_text(url: str, max_redirects: int = 5) -> str:
+    """Fetch HTML over HTTPX while validating each redirect hop against SSRF."""
+    current_url = validate_public_url(url)
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
+        for _ in range(max_redirects + 1):
+            resp = await client.get(current_url)
+            if resp.is_redirect and "location" in resp.headers:
+                next_url = str(resp.url.join(resp.headers["location"]))
+                current_url = validate_public_url(next_url)
+                continue
+            resp.raise_for_status()
+            return resp.text
+    raise ValueError("Too many redirects while fetching URL")
+
+
 async def ingest_url(
     tenant_id: str,
     bot_id: str,
     source_id: str,
     source_name: str,
     url: str,
+    user_id: str = "",
 ) -> bool:
-    """Scrape and index a URL with Windows-safe fallbacks."""
+    """Scrape and index a URL with SSRF validation and static fallback."""
     try:
+        validated_url = validate_public_url(url)
         await database.update_source_status(source_id=source_id, status="indexing")
-        logger.info(f"Starting ingestion for URL: {url}")
+        logger.info(f"Starting ingestion for URL: {validated_url}")
 
         content = ""
         # Tier 1: Try Crawl4AI (Browser mode)
@@ -244,7 +263,7 @@ async def ingest_url(
                 excluded_tags=["nav", "footer", "script", "style"],
             )
             async with AsyncWebCrawler() as crawler:
-                result = await crawler.arun(url=url, config=config)
+                result = await crawler.arun(url=validated_url, config=config)
                 
             if result and (result.markdown or result.markdown_v2):
                 content = result.markdown or result.markdown_v2.raw_markdown
@@ -252,20 +271,17 @@ async def ingest_url(
         except Exception as e:
             logger.warning(f"Crawl4AI failed (Windows browser error?), using fallback: {str(e)}")
 
-        # Tier 2: Fallback to HTTPX (Static mode)
+        # Tier 2: Fallback to HTTPX (Static mode with SSRF-safe redirects)
         if not content:
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                resp = await client.get(url)
-                resp.raise_for_status()
-                html = resp.text
-                # Remove Boilerplate (scripts, styles, nav, footer)
-                html = re.sub(r'<(script|style|nav|footer|header).*?>.*?</\1>', '', html, flags=re.DOTALL | re.IGNORECASE)
-                content = re.sub(r'<[^>]+>', ' ', html)
-                content = re.sub(r'\s+', ' ', content).strip()
-                logger.info("Content extracted via HTTPX fallback")
+            html = await _safe_http_get_text(validated_url)
+            # Remove Boilerplate (scripts, styles, nav, footer)
+            html = re.sub(r'<(script|style|nav|footer|header).*?>.*?</\1>', '', html, flags=re.DOTALL | re.IGNORECASE)
+            content = re.sub(r'<[^>]+>', ' ', html)
+            content = re.sub(r'\s+', ' ', content).strip()
+            logger.info("Content extracted via HTTPX fallback")
 
         if not content:
-            raise ValueError(f"Failed to extract any content from {url}")
+            raise ValueError(f"Failed to extract any content from {validated_url}")
 
         # 3. Run shared pipeline
         return await _run_pipeline(
@@ -273,16 +289,17 @@ async def ingest_url(
             bot_id=bot_id,
             source_id=source_id,
             source_name=source_name,
-            source_url=url,
+            source_url=validated_url,
             source_type="url",
             content=content,
+            user_id=user_id,
         )
 
     except Exception as exc:
         logger.error(f"URL Ingestion failed: {str(exc)}")
         await database.update_source_status(
             source_id=source_id, 
-            status="error", 
+            status="failed", 
             error_message=str(exc)
         )
         return False
@@ -416,6 +433,7 @@ async def ingest_file(
     source_id: str,
     file_path: str,
     filename: str,
+    user_id: str = "",
 ) -> bool:
     """
     Generic file ingestion (PDF, TXT, MD, CSV, Excel).
@@ -455,13 +473,14 @@ async def ingest_file(
             source_url=filename,
             source_type=source_type,
             content=content,
+            user_id=user_id,
         )
 
     except Exception as exc:
         logger.error(f"File Ingestion failed ({filename}): {str(exc)}")
         await database.update_source_status(
             source_id=source_id, 
-            status="error", 
+            status="failed", 
             error_message=str(exc)
         )
         return False
@@ -477,6 +496,7 @@ async def ingest_text(
     source_id: str,
     text_content: str,
     source_name: str,
+    user_id: str = "",
 ) -> dict:
     """
     Ingest raw text or markdown content (no extraction step).
@@ -497,13 +517,14 @@ async def ingest_text(
             source_url=source_name,
             source_type="markdown",
             content=text_content,
+            user_id=user_id,
         )
 
     except Exception as exc:
         logger.error(f"Text Ingestion failed: {str(exc)}")
         await database.update_source_status(
             source_id=source_id, 
-            status="error", 
+            status="failed", 
             error_message=str(exc)
         )
         return False

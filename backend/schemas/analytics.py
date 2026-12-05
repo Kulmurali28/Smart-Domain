@@ -10,6 +10,13 @@ class DailyCount(BaseModel):
     count: int
 
 
+class TopSourceMetric(BaseModel):
+    """Usage count for a single source."""
+
+    name: str
+    count: int
+
+
 class AnalyticsResponse(BaseModel):
     """Aggregated analytics snapshot for a tenant."""
 
@@ -18,6 +25,6 @@ class AnalyticsResponse(BaseModel):
     unanswered_count: int
     answer_rate: float
     conversations_today: int
-    top_sources: list[str]
+    top_sources: list[TopSourceMetric]
     daily_counts: list[DailyCount]
     unanswered_questions: list[str]

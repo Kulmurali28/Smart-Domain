@@ -65,6 +65,7 @@ type TenantFormValues = {
 const PROVIDER_OPTIONS = [
   { label: "Anthropic (Claude)", value: "claude" },
   { label: "Google (Gemini)", value: "gemini" },
+  { label: "OpenRouter", value: "openrouter" },
 ]
 
 const MODEL_OPTIONS: Record<string, { label: string; value: string }[]> = {
@@ -76,6 +77,11 @@ const MODEL_OPTIONS: Record<string, { label: string; value: string }[]> = {
     { label: "Gemini 2.0 Flash", value: "gemini-2.0-flash" },
     { label: "Gemini 2.5 Flash", value: "gemini-2.5-flash" },
     { label: "Gemini 2.5 Pro", value: "gemini-2.5-pro" },
+  ],
+  openrouter: [
+    { label: "OpenAI GPT-4o", value: "openai/gpt-4o" },
+    { label: "OpenAI GPT-4o Mini", value: "openai/gpt-4o-mini" },
+    { label: "Llama 3 8B Instruct", value: "meta-llama/llama-3-8b-instruct" },
   ],
 }
 

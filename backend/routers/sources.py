@@ -19,6 +19,7 @@ from config import settings
 from schemas.source import IngestUrlRequest, SourceResponse
 from services.chroma import delete_source_chunks
 from services.ingestion import ingest_file, ingest_text, ingest_url
+from services.url_validator import validate_public_url
 from middleware.auth import CurrentUser
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
@@ -58,28 +59,35 @@ async def ingest_url_endpoint(
     if tenant is None:
         raise HTTPException(status_code=403, detail="Tenant not found or unauthorized")
 
-    # 2. Derive name from domain if not provided
+    # 2. SSRF protection on URL
+    try:
+        validated_url = validate_public_url(body.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    # 3. Derive name from domain if not provided
     name = body.name
     if not name:
-        parsed = urlparse(body.url)
-        name = parsed.netloc or body.url
+        parsed = urlparse(validated_url)
+        name = parsed.netloc or validated_url
 
-    # 3. Create source record (status=pending)
+    # 4. Create source record (status=pending)
     source = await database.create_source(
         tenant_id=body.tenant_id,
         type="url",
         name=name,
-        location=body.url,
+        location=validated_url,
     )
 
-    # 4. Dispatch background ingestion
+    # 5. Dispatch background ingestion
     background_tasks.add_task(
         ingest_url,
         tenant_id=body.tenant_id,
         bot_id=tenant["bot_id"],
         source_id=source["id"],
-        url=body.url,
+        url=validated_url,
         source_name=name,
+        user_id=current_user["user_id"],
     )
 
     return source
@@ -163,6 +171,7 @@ async def ingest_file_endpoint(
         source_id=source["id"],
         file_path=file_path,
         filename=original_filename,
+        user_id=current_user["user_id"],
     )
 
     return source
@@ -229,11 +238,13 @@ async def delete_source(source_id: str, current_user: CurrentUser):
     except Exception:
         pass  # Best-effort
 
-    # 2. Delete uploaded file if it's a PDF
-    if source["type"] == "pdf" and source.get("location"):
+    # 2. Delete uploaded file (any non-URL file stored inside UPLOADS_DIR)
+    if source.get("type") != "url" and source.get("location"):
         try:
-            if os.path.exists(source["location"]):
-                os.remove(source["location"])
+            uploads_root = os.path.realpath(settings.UPLOADS_DIR)
+            target_path = os.path.realpath(source["location"])
+            if target_path.startswith(uploads_root + os.sep) and os.path.exists(target_path):
+                os.remove(target_path)
         except OSError:
             pass
 
@@ -273,13 +284,24 @@ async def reindex_source(
 
     # Dispatch based on source type
     if source["type"] == "url":
+        try:
+            validated_url = validate_public_url(source["location"])
+        except ValueError as exc:
+            await database.update_source_status(
+                source_id=source_id,
+                status="failed",
+                error_message=str(exc),
+            )
+            raise HTTPException(status_code=400, detail=str(exc))
+
         background_tasks.add_task(
             ingest_url,
             tenant_id=source["tenant_id"],
             bot_id=tenant["bot_id"],
             source_id=source_id,
-            url=source["location"],
+            url=validated_url,
             source_name=source["name"],
+            user_id=current_user["user_id"],
         )
     elif source["type"] in ("pdf", "txt", "md", "markdown", "docx", "text", "excel", "xlsx", "xls", "csv"):
         if os.path.exists(source["location"]):
@@ -290,6 +312,7 @@ async def reindex_source(
                 source_id=source_id,
                 file_path=source["location"],
                 filename=source["name"],
+                user_id=current_user["user_id"],
             )
         else:
             await database.update_source_status(

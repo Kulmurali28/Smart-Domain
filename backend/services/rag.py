@@ -138,7 +138,7 @@ async def run_rag_pipeline(
         # STAGE 1 — Embed the query
         # =============================================================
         try:
-            query_embedding = await get_query_embedding(query)
+            query_embedding = await get_query_embedding(query, user_id=user_id)
         except Exception as e:
             logger.error(f"STAGE 1 FAILED (Embeddings): {str(e)}")
             raise

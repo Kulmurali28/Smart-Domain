@@ -53,6 +53,11 @@ export type AnalyticsDailyCount = {
   count: number;
 };
 
+export type TopSourceMetric = {
+  name: string;
+  count: number;
+};
+
 export type AnalyticsData = {
   total_conversations: number;
   answered_count: number;
@@ -61,7 +66,7 @@ export type AnalyticsData = {
   conversations_today: number;
   total_tokens: number;
   top_provider: string;
-  top_sources: string[];
+  top_sources: TopSourceMetric[];
   daily_counts: AnalyticsDailyCount[];
   unanswered_questions: string[];
 };
@@ -106,6 +111,7 @@ export type Provider = {
 export type ModelsDict = {
   claude: string[];
   gemini: string[];
+  openrouter: string[];
 };
 
 import { createSupabaseBrowserClient } from "./supabase-browser"
@@ -291,9 +297,12 @@ export async function getLeads(tenantId: string): Promise<Lead[]> {
   return apiFetch<Lead[]>(`/api/analytics/${encodeURIComponent(tenantId)}/leads`);
 }
 
-// Widget config
-export async function getWidgetConfig(botId: string): Promise<WidgetConfig> {
-  return apiFetch<WidgetConfig>(`/api/widget/config/${encodeURIComponent(botId)}`);
+// Widget init
+export async function initWidgetSession(botId: string): Promise<WidgetConfig & { token: string }> {
+  return apiFetch<WidgetConfig & { token: string }>("/api/widget/init", {
+    method: "POST",
+    body: JSON.stringify({ bot_id: botId }),
+  });
 }
 
 // Settings / API Keys

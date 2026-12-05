@@ -2,36 +2,32 @@
 SmartDomain — FastAPI Application Entrypoint
 
 Multi-tenant RAG chatbot platform.
-Stage 2: authentication enabled, CORS tightened, Supabase + Pinecone.
+Stage 2: authentication enabled, route-scoped CORS, Supabase + Pinecone.
 """
 
 import asyncio
 import sys
-
-# ── WINDOWS ASYNCIO FIX ──────────────────────────────────
-# MUST be set at the absolute top before any loop starts.
-import asyncio
 import os
+import logging
+from contextlib import asynccontextmanager
 
 # MANDATORY: Windows Proactor Loop for Playwright/Subprocesses
-if sys.platform == 'win32':
+if sys.platform == "win32":
     try:
         asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
     except Exception:
         pass
 
-import logging
-from contextlib import asynccontextmanager
-
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 import database
 from config import settings
+from middleware.rate_limit import limiter
 from services.llm_provider import get_available_models
+from services.widget_security import normalize_origin
 
 # Import routers
 from routers.tenants import router as tenants_router
@@ -51,10 +47,50 @@ logging.basicConfig(
 )
 logger = logging.getLogger("smartdomain")
 
-# ---------------------------------------------------------------------------
-# Rate Limiting
-# ---------------------------------------------------------------------------
-limiter = Limiter(key_func=get_remote_address)
+
+def _validate_production_config() -> None:
+    """Fail fast on insecure or incomplete production configuration."""
+    if settings.ENVIRONMENT != "production":
+        return
+
+    missing: list[str] = []
+    if not settings.SUPABASE_URL:
+        missing.append("SUPABASE_URL")
+    if not settings.SUPABASE_SERVICE_KEY:
+        missing.append("SUPABASE_SERVICE_KEY")
+    if not settings.PINECONE_API_KEY:
+        missing.append("PINECONE_API_KEY")
+    if not settings.WIDGET_JWT_SECRET or settings.WIDGET_JWT_SECRET == "change-this-in-production" or len(settings.WIDGET_JWT_SECRET) < 32:
+        missing.append("WIDGET_JWT_SECRET (must be a strong secret >= 32 chars)")
+    if not settings.API_KEY_ENCRYPTION_KEY or len(settings.API_KEY_ENCRYPTION_KEY) < 16:
+        missing.append("API_KEY_ENCRYPTION_KEY (must be >= 16 chars)")
+    if not settings.FRONTEND_URL:
+        missing.append("FRONTEND_URL")
+
+    if missing:
+        raise RuntimeError(
+            "Refusing to start in production mode due to missing/insecure settings: "
+            + ", ".join(missing)
+        )
+
+
+def _allowed_admin_origins() -> set[str]:
+    origins: set[str] = set()
+    if settings.FRONTEND_URL:
+        for part in settings.FRONTEND_URL.split(","):
+            norm = normalize_origin(part)
+            if norm:
+                origins.add(norm)
+    if settings.ENVIRONMENT == "development":
+        origins.update({
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        })
+    return origins
+
+
+def _is_widget_route(path: str) -> bool:
+    return path.startswith("/api/widget/") or path.startswith("/api/chat")
 
 
 # ---------------------------------------------------------------------------
@@ -65,44 +101,49 @@ async def lifespan(app: FastAPI):
     """Startup and shutdown tasks."""
 
     # ── STARTUP ──────────────────────────────────────────────
-    # 1. Diagnostic Summary (Pre-check)
-    logger.info(f"Config State: Supabase URL: {'Set' if settings.SUPABASE_URL else 'Missing'}, "
-                f"Anthropic API: {'Set' if settings.ANTHROPIC_API_KEY else 'Missing'}, "
-                f"Gemini API: {'Set' if settings.GEMINI_API_KEY else 'Missing'}, "
-                f"Voyage API: {'Set' if settings.VOYAGE_API_KEY else 'Missing'}")
+    _validate_production_config()
 
-    # 2. Ensure directories exist
-    os.makedirs("./data", exist_ok=True)
+    logger.info(
+        f"Config State: Env={settings.ENVIRONMENT}, "
+        f"Supabase URL={'Set' if settings.SUPABASE_URL else 'Missing'}, "
+        f"Pinecone={'Set' if settings.PINECONE_API_KEY else 'Missing'}, "
+        f"Anthropic={'Set' if settings.ANTHROPIC_API_KEY else 'Missing'}, "
+        f"Gemini={'Set' if settings.GEMINI_API_KEY else 'Missing'}, "
+        f"OpenRouter={'Set' if settings.OPENROUTER_API_KEY else 'Missing'}, "
+        f"Voyage={'Set' if settings.VOYAGE_API_KEY else 'Missing'}"
+    )
+
+    # Ensure persistent directories exist
+    db_dir = os.path.dirname(settings.SQLITE_DB_PATH) or "./data"
+    os.makedirs(db_dir, exist_ok=True)
     os.makedirs(settings.UPLOADS_DIR, exist_ok=True)
 
-    # 3. Initialise Database connection (Supabase)
+    # Initialise Database connection (Supabase)
     await database.init_db()
     logger.info("Supabase database connection verified")
 
-    # 3. Verify embedding provider/keys are configured
     if not settings.VOYAGE_API_KEY and not settings.OPENAI_API_KEY:
-        logger.warning("WARNING: No embedding provider configured! Set VOYAGE_API_KEY or OPENAI_API_KEY in .env")
+        logger.warning("WARNING: No global embedding provider configured! Set VOYAGE_API_KEY or OPENAI_API_KEY.")
     else:
         provider = "Voyage AI" if settings.VOYAGE_API_KEY else "OpenAI"
         logger.info(f"Global Embedding provider: {provider}")
 
-    # 4. Verify/Validate LLM provider
     has_llm = any([settings.ANTHROPIC_API_KEY, settings.GEMINI_API_KEY, settings.OPENROUTER_API_KEY])
     if not has_llm:
-        logger.warning("WARNING: No global LLM provider configured! Set ANTHROPIC_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY in .env")
+        logger.warning("WARNING: No global LLM provider configured! Set GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENROUTER_API_KEY.")
     else:
         from services.llm_provider import validate_provider, LLMProvider
         try:
-            # Validate the default provider on startup
-            default_prov = LLMProvider.GEMINI if settings.GEMINI_API_KEY else LLMProvider.CLAUDE
+            if settings.GEMINI_API_KEY:
+                default_prov = LLMProvider.GEMINI
+            elif settings.ANTHROPIC_API_KEY:
+                default_prov = LLMProvider.CLAUDE
+            else:
+                default_prov = LLMProvider.OPENROUTER
             await validate_provider(default_prov, "system")
             logger.info(f"Default LLM Provider ({default_prov}) verified.")
         except Exception as e:
-            logger.error(f"CRITICAL: Default LLM validation failed: {str(e)}")
-            # We don't exit(1) to allow the dashboard to stay accessible for config
-            logger.info("SmartDomain started with warnings (LLM issues)")
-            yield
-            return
+            logger.error(f"WARNING: Default LLM validation failed: {e}")
 
     logger.info("SmartDomain started successfully ✔")
 
@@ -126,12 +167,9 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # ---------------------------------------------------------------------------
-# CORS & Middlewares
+# Middlewares (Last added = outermost)
 # ---------------------------------------------------------------------------
-# Note: Middlewares are executed in REVERSE order of addition.
-# The LAST middleware added is the FIRST to handle the request (outermost).
 
-# 1. Debug Logger (Middle Layer)
 @app.middleware("http")
 async def debug_log_middleware(request: Request, call_next):
     if settings.ENVIRONMENT == "development":
@@ -143,27 +181,51 @@ async def debug_log_middleware(request: Request, call_next):
             logger.info(f"REQ: {request.method} {request.url.path} - RESP: {response.status_code} ({process_time:.2f}ms)")
             return response
         except Exception as e:
-            logger.error(f"Middleware Error: {str(e)}")
+            logger.error(f"Middleware Error: {e}")
             raise
     return await call_next(request)
 
-# 2. CORS (Outermost Layer)
-# For the widget and local development, we need to be permissive.
-# Since we use Bearer tokens (headers), we don't need allow_credentials=True.
-cors_origins = ["*"]
-if settings.ENVIRONMENT != "development":
-    if settings.FRONTEND_URL:
-        cors_origins = [settings.FRONTEND_URL.rstrip("/")]
-    else:
-        logger.warning("FRONTEND_URL not set in production! CORS is open (wildcard).")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
-    allow_headers=["Content-Type", "Authorization", "X-Requested-With", "Accept", "X-Bot-Id"],
-)
+@app.middleware("http")
+async def scoped_cors_middleware(request: Request, call_next):
+    """
+    Route-scoped CORS:
+    - Widget endpoints (/api/widget/*, /api/chat) accept cross-origin browser calls
+      and rely on per-bot allowed_origins + widget JWT validation.
+    - Admin/Graph/System endpoints only allow configured FRONTEND_URL origin(s).
+    """
+    origin = request.headers.get("origin")
+    norm_origin = normalize_origin(origin)
+    path = request.url.path
+    is_widget = _is_widget_route(path)
+
+    allow_origin_header: str | None = None
+    if origin:
+        if is_widget:
+            allow_origin_header = origin
+        else:
+            allowed_admin = _allowed_admin_origins()
+            if norm_origin in allowed_admin:
+                allow_origin_header = origin
+
+    if request.method == "OPTIONS":
+        if origin and not allow_origin_header:
+            return JSONResponse(status_code=403, content={"detail": "CORS origin not allowed"})
+        preflight = Response(status_code=204)
+        if allow_origin_header:
+            preflight.headers["Access-Control-Allow-Origin"] = allow_origin_header
+            preflight.headers["Vary"] = "Origin"
+        preflight.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS, PATCH"
+        preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Requested-With, Accept, X-Bot-Id"
+        preflight.headers["Access-Control-Max-Age"] = "600"
+        return preflight
+
+    response = await call_next(request)
+    if allow_origin_header:
+        response.headers["Access-Control-Allow-Origin"] = allow_origin_header
+        response.headers["Vary"] = "Origin"
+    return response
+
 
 # ---------------------------------------------------------------------------
 # Register routers
@@ -185,18 +247,21 @@ async def root():
     """Root redirect / welcome message to prevent 404 logs."""
     return {"status": "ok", "message": "SmartDomain Backend API is running"}
 
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     """Prevent 404 logs for browser favicon requests."""
     return {}
+
 
 @app.get("/health", tags=["system"])
 async def health_check():
     """Lightweight liveness probe."""
     return {"status": "ok", "version": "1.1.0", "db": "supabase"}
 
+
 @app.get("/api/models", tags=["system"])
 @app.get("/api/settings/models", tags=["system"])
 async def get_models():
-    """Returns available LLM provider models (unauthenticated alias for dev convenience)."""
+    """Returns available LLM provider models."""
     return get_available_models()

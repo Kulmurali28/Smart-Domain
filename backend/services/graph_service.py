@@ -25,9 +25,10 @@ class TripletList(BaseModel):
 
 logger = logging.getLogger(__name__)
 
-# Data directory for local graph persistence
-GRAPH_DB_PATH = os.path.join(os.path.dirname(settings.DB_PATH) if hasattr(settings, 'DB_PATH') else "data", "knowledge_graph.db")
-os.makedirs(os.path.dirname(GRAPH_DB_PATH), exist_ok=True)
+# Data directory for local graph persistence (aligned with SQLITE_DB_PATH for Render disks)
+_DATA_DIR = os.path.dirname(settings.SQLITE_DB_PATH) or "data"
+GRAPH_DB_PATH = os.path.join(_DATA_DIR, "knowledge_graph.db")
+os.makedirs(_DATA_DIR, exist_ok=True)
 
 class GraphService:
     def __init__(self):
@@ -53,7 +54,7 @@ class GraphService:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_bot_id ON triplets(bot_id)")
             conn.commit()
 
-    async def extract_triplets_from_text(self, text: str, bot_id: str, source_id: str) -> int:
+    async def extract_triplets_from_text(self, text: str, bot_id: str, source_id: str, user_id: str = "system") -> int:
         """
         Use LLM to extract knowledge triplets from text and store them.
         Returns the number of triplets extracted.
@@ -71,7 +72,7 @@ class GraphService:
                 user_prompt=prompt,
                 provider="gemini",
                 model="gemini-2.0-flash",
-                user_id="system",
+                user_id=user_id,
                 response_schema=TripletList
             )
             

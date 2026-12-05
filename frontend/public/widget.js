@@ -20,6 +20,7 @@
   const BOT_ID = SCRIPT?.getAttribute("data-bot-id") || "";
   const API_BASE = (SCRIPT?.getAttribute("data-api") || "http://localhost:8000").replace(/\/+$/, "");
   const POSITION = SCRIPT?.getAttribute("data-position") || "right";
+  const ATTR_COLOR = SCRIPT?.getAttribute("data-primary-color") || "";
   let WIDGET_TOKEN = null;
 
   /* ================================================================
@@ -32,7 +33,7 @@
   let config = {
     bot_name: "AI Assistant",
     welcome_message: "Hi! How can I help you?",
-    primary_color: "#2563eb",
+    primary_color: ATTR_COLOR || "#2563eb",
     suggested_questions: [],
   };
 
@@ -350,7 +351,6 @@
       </div>
       <div class="ss-input-area">
         <textarea class="ss-input" placeholder="Type a message…" rows="1"></textarea>
-        <button class="ss-mic-btn" aria-label="Voice input">${ICON_MIC}</button>
         <button class="ss-send-btn" aria-label="Send">${ICON_SEND}</button>
       </div>
       <div class="ss-footer">Powered by <a href="#">SmartDomain</a></div>`;
