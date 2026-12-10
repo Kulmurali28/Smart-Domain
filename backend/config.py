@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # Default provider settings
     DEFAULT_LLM_PROVIDER: str = "gemini"
-    DEFAULT_LLM_MODEL: str = "gemini-2.0-flash"
+    DEFAULT_LLM_MODEL: str = "gemini-2.5-flash"
 
     # Embeddings
     VOYAGE_API_KEY: str = ""

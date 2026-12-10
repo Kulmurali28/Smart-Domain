@@ -32,7 +32,6 @@ AVAILABLE_MODELS = {
         "claude-3-haiku-20240307"
     ],
     "gemini": [
-        "gemini-2.0-flash",
         "gemini-2.5-flash",
         "gemini-2.5-pro",
     ],
@@ -273,10 +272,17 @@ async def _call_gemini(
             )
             response = await asyncio.to_thread(gemini_model.generate_content, user_prompt)
         
-        if not response or not response.text:
+        if not response:
             raise ValueError("Gemini returned an empty response")
-            
-        text = response.text.strip()
+
+        try:
+            text = (response.text or "").strip()
+        except Exception:
+            parts = getattr(response.candidates[0].content, "parts", []) if getattr(response, "candidates", None) else []
+            text = "".join(getattr(p, "text", "") for p in parts).strip()
+
+        if not text:
+            raise ValueError("Gemini returned an empty response")
         if text.startswith("```"):
             lines = text.split("\n")
             if len(lines) > 1 and lines[0].startswith("```"):
@@ -314,7 +320,10 @@ async def _call_gemini(
             async with _gemini_lock:
                 genai.configure(api_key=api_key)
                 models = await asyncio.to_thread(lambda: list(genai.list_models()))
-            available_names = [m.name for m in models if "generateContent" in m.supported_generation_methods]
+            available_names = [
+                m.name for m in models
+                if "generateContent" in m.supported_generation_methods and "gemini" in m.name.lower()
+            ]
             
             if available_names:
                 # Sort models to prioritize 2.5 and 2.0+ (newest first)
@@ -334,7 +343,7 @@ async def _call_gemini(
             log.error(f"Auto-discovery failed: {str(disco_err)}")
 
         # Fallback to hardcoded list if discovery failed (current models only)
-        fallbacks = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"]
+        fallbacks = ["gemini-2.5-flash", "gemini-2.5-pro"]
         for fb in fallbacks:
             fb_path = _normalize_gemini_name(fb)
             if fb_path != model_path:
